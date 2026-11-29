@@ -1,35 +1,38 @@
 APP_NAME := go-react-sample-app
-IMAGE := $(APP_NAME):dev
 PORT := 8080
 GO_IMAGE := golang:1.23-alpine
+COMPOSE := docker compose -f infra/docker-compose.yml
 
-.PHONY: build run stop logs test vet fmt tidy clean
+.PHONY: build up down logs test vet fmt tidy wire clean
 
 build:
-	docker build -t $(IMAGE) .
+	$(COMPOSE) build
 
-run: build
-	docker run --rm -d --name $(APP_NAME) -p $(PORT):8080 $(IMAGE)
-	@echo "server running at http://localhost:$(PORT)"
+up: build
+	$(COMPOSE) up -d
+	@echo "api running at http://localhost:$(PORT)"
+	@echo "web running at http://localhost:3000"
 
-stop:
-	docker stop $(APP_NAME)
+down:
+	$(COMPOSE) down
 
 logs:
-	docker logs -f $(APP_NAME)
+	$(COMPOSE) logs -f
 
 test:
-	docker run --rm -v "$(CURDIR)":/src -w /src $(GO_IMAGE) go test ./...
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(GO_IMAGE) go test ./...
 
 vet:
-	docker run --rm -v "$(CURDIR)":/src -w /src $(GO_IMAGE) go vet ./...
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(GO_IMAGE) go vet ./...
 
 fmt:
-	docker run --rm -v "$(CURDIR)":/src -w /src $(GO_IMAGE) go fmt ./...
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(GO_IMAGE) go fmt ./...
 
 tidy:
-	docker run --rm -v "$(CURDIR)":/src -w /src $(GO_IMAGE) go mod tidy
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(GO_IMAGE) go mod tidy
+
+wire:
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(GO_IMAGE) go run github.com/google/wire/cmd/wire@v0.6.0 ./...
 
 clean:
-	-docker rm -f $(APP_NAME)
-	-docker rmi $(IMAGE)
+	$(COMPOSE) down -v
